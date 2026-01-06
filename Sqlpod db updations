@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql-app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql-app
+  template:
+    metadata:
+      labels:
+        app: mysql-app
+    spec:
+      initContainers:
+      - name: mysql-update
+        image: mysql:8.0
+        command:
+          - sh
+          - -c
+          - |
+            echo "Waiting for MySQL to be ready..."
+            until mysql -h mysql-service -u $MYSQL_USER -p$MYSQL_PASSWORD -e "SELECT 1"; do
+              sleep 3
+            done
+            echo "Running update script..."
+            mysql -h mysql-service -u $MYSQL_USER -p$MYSQL_PASSWORD < /scripts/update.sql
+            echo "Update completed."
+        envFrom:
+        - secretRef:
+            name: mysql-secret
+        volumeMounts:
+        - name: update-script
+          mountPath: /scripts
+
+      containers:
+      - name: app
+        image: your-app-image
+        ports:
+        - containerPort: 8080
+
+      volumes:
+      - name: update-script
+        configMap:
+          name: mysql-update-script
